@@ -107,7 +107,22 @@ function checkResources(data, minResourceFee) {
 }
 
 // ---------------------------------------------------------------- chain
-function chain(rpc = new S.rpc.Server(PINS.rpc, {timeout: 60})) {
+// Protocol 30 (25 Nov 2026): SDK 16.3.x cannot decode p30 ledger headers, so its getLatestLedger() throws
+// ("unknown StellarValueType member for value 3"). This copy resolves the worktree's 16.4.1 (same relative path as the v5/v6
+// keepers) and refuses an older SDK; getLatestLedger is also read as raw JSON-RPC (build() uses only .sequence).
+const SDK_VERSION = require('../../bots/margin-liquidator/node_modules/@stellar/stellar-sdk/package.json').version;
+{ const [ma, mi, pa] = SDK_VERSION.split('.').map(x => parseInt(x, 10));
+  assert(ma > 16 || (ma === 16 && (mi > 4 || (mi === 4 && pa >= 1))), `@stellar/stellar-sdk ${SDK_VERSION} cannot decode protocol-30 ledger headers (need >= 16.4.1)`); }
+async function rawRpc(url, method, params) {
+  const r = await (await fetch(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params})})).json();
+  if (r.error) throw Error(`${method}: ${JSON.stringify(r.error)}`); return r.result;
+}
+function patchLatestLedger(rpc, url = PINS.rpc) {
+  rpc.getLatestLedger = async () => { const r = await rawRpc(url, 'getLatestLedger');
+    assert(Number.isSafeInteger(r.sequence) && r.sequence > 0, 'getLatestLedger: no sequence'); return {sequence: r.sequence, protocolVersion: r.protocolVersion, id: r.id}; };
+  return rpc;
+}
+function chain(rpc = patchLatestLedger(new S.rpc.Server(PINS.rpc, {timeout: 60}))) {
   const view = async (contract, method, args = []) => {
     const tx = new S.TransactionBuilder(new S.Account(PINS.owner, '0'), {fee: '100', networkPassphrase: PINS.network})
       .addOperation(new S.Contract(contract).call(method, ...args)).setTimeout(0).build();
@@ -234,7 +249,7 @@ async function read(c) {
   return {...s, closeQuote: close, openQuote: open, signing: false, submission: false};
 }
 
-module.exports = {PINS, FIXED, floor20, checkCloseQuote, checkOpenQuote, checkIdle, checkDeadline, checkRootAuth, checkCloseAuth, checkOpenAuth, checkResources, verifySigned,
+module.exports = {PINS, FIXED, SDK_VERSION, floor20, chain, patchLatestLedger, checkCloseQuote, checkOpenQuote, checkIdle, checkDeadline, checkRootAuth, checkCloseAuth, checkOpenAuth, checkResources, verifySigned,
   sourceSha256: () => crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex')};
 if (require.main === module) {
   const [mode, ...args] = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };

@@ -89,3 +89,25 @@ test('prepare-step rule (no authorization entries) matches the real confirmed Le
   assert.equal(op.hostFunction().invokeContract().functionName().toString(), 'stage_cancel');
   assert.equal(op.auth().length, 0);
 });
+
+// Protocol 30 (25 Nov 2026): the SDK must be >= 16.4.1 and getLatestLedger is read as raw JSON-RPC (no header decode).
+test('p30: resolves @stellar/stellar-sdk >= 16.4.1', () => {
+  const [ma, mi, pa] = L.SDK_VERSION.split('.').map(Number);
+  assert(ma > 16 || (ma === 16 && (mi > 4 || (mi === 4 && pa >= 1))), L.SDK_VERSION);
+});
+test('p30: patched getLatestLedger posts raw JSON-RPC and returns sequence/protocolVersion without decoding the header', async () => {
+  const realFetch = global.fetch, calls = [];
+  global.fetch = async (url, init) => { calls.push({url, body: JSON.parse(init.body)});
+    return {json: async () => ({jsonrpc: '2.0', id: 1, result: {id: 'ab', protocolVersion: 30, sequence: 65665000, headerXdr: 'not-decoded', metadataXdr: 'not-decoded'}})}; };
+  try {
+    const rpc = L.patchLatestLedger({}, 'https://rpc.example');
+    assert.deepEqual(await rpc.getLatestLedger(), {sequence: 65665000, protocolVersion: 30, id: 'ab'});
+    assert.equal(calls.length, 1); assert.equal(calls[0].url, 'https://rpc.example'); assert.equal(calls[0].body.method, 'getLatestLedger');
+    global.fetch = async () => ({json: async () => ({error: {code: -32600, message: 'x'}})});
+    await assert.rejects(rpc.getLatestLedger(), /getLatestLedger/);
+    global.fetch = async () => ({json: async () => ({result: {protocolVersion: 30}})});
+    await assert.rejects(rpc.getLatestLedger(), /no sequence/);
+  } finally { global.fetch = realFetch; }
+  assert.equal(typeof L.chain().rpc.getLatestLedger, 'function');
+  assert.equal(L.chain().rpc.getLatestLedger.toString().includes('rawRpc'), true, 'default chain() uses the raw override');
+});

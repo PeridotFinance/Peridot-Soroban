@@ -2,9 +2,10 @@
 # step <name> <clg-ceremony args...> = fresh live-Mainnet simulation -> Ledger sign -> verify -> send -> require SUCCESS.
 # The signer and its HD path come from the prepared JSON (admin = path 0, T3 = path 3). Stops at the first problem and
 # sends nothing after it. No keys are read; the Ledger signs. A step with a SUCCESS send file is skipped.
-# pstep <name> <ledger-owner-call args...> = the same flow with the pilot tool (CCGK/CD6N close only).
+# pstep <name> <ledger-owner-call args...> = the same flow with the pilot tool (CCGK/CD6N close only), worktree p30 copy.
 T=/Users/joshua/Peridot/Peridot-Soroban/.wt-cl-group/peridot-contracts/research/cl-collateral-group-20261118/tools
-P=/Users/joshua/Peridot/Peridot-Soroban/peridot-contracts/prototypes/cl-pyusd-vault-b-pilot-tools
+# p30 (25 Nov 2026): the worktree copy (resolves SDK 16.4.1); the main checkout's copy (16.3.1) throws in prepare-*.
+P=/Users/joshua/Peridot/Peridot-Soroban/.wt-cl-group/peridot-contracts/prototypes/cl-pyusd-vault-b-pilot-tools
 U=/Users/joshua/Peridot/clg-launch-20261122
 RPC=https://soroban-rpc.mainnet.stellar.gateway.fm
 NET="Public Global Stellar Network ; September 2015"
