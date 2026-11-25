@@ -335,7 +335,7 @@ async function bandWait(chain, approval, pollMs, knownExitLedger = null) {
 }
 async function runProbe({approval, chain, sign, pollMs = 200, prepare, verify}) {
   validateApproval(approval, Math.floor(chain.now() / 1000));
-  const n = await chain.network(); assert.equal(n.passphrase, PINS.network); assert.equal(n.protocolVersion, 29, 'protocol changed: requalify');
+  const n = await chain.network(); assert.equal(n.passphrase, PINS.network); assert.equal(n.protocolVersion, 30, 'protocol changed: requalify');
   assert.equal(await chain.codeHash(PINS.vault), PINS.vaultWasm, 'vault code differs from the frozen pilot code');
   assert.equal(await chain.view(PINS.vault, 'stage_investment_keeper'), PINS.keeper, 'keeper not bound');
   const acc = await chain.account(); assert.equal(acc.subEntries, 0); assert.equal(acc.signers, 0);

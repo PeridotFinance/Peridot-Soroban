@@ -34,7 +34,7 @@ function fakeChain({delays = [], inside = () => true, ledgerMs = 5000, balance =
   const chain = {
     now: () => t, sleep: async ms => { t += ms; settle(); },
     latest: async () => { settle(); return {sequence: ledger(), closeTime: String(Math.floor(t / 1000))}; },
-    network: async () => ({passphrase: S.Networks.PUBLIC, protocolVersion: 29}),
+    network: async () => ({passphrase: S.Networks.PUBLIC, protocolVersion: 30}),
     feeStats: async () => ({sorobanInclusionFee: {min: '100', p10: '100', p50: '200', p90: '500000', p95: '1000000', p99: '5049045'}}),
     account: async () => { settle(); return {sequence: seq, balance, subEntries: 0, signers: 0, ledger: ledger()}; },
     // Like stellar-rpc: simulation runs AT the latest closed ledger's sequence, so the contract's

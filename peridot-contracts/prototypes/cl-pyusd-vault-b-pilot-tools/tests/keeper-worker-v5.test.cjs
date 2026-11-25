@@ -24,7 +24,7 @@ function fixture(t) {
     receipt: contract(1), vault: contract(2), fundingAsset: contract(3),
     wasmSha256: {receipt: '1'.repeat(64), vault: '2'.repeat(64)}, pilotOwners: [publicKey(1)],
     signer: {alias: 'pilot-keeper-test', storage: 'os-secure-store', configDirectory: path.join(temp, 'identities')},
-    stateDirectory: path.join(temp, 'state'), protocolVersion: 29,
+    stateDirectory: path.join(temp, 'state'), protocolVersion: 30,
     costModelXdrSha256: {cpu: '3'.repeat(64), memory: '4'.repeat(64)},
     feeBudgetStroops: '100000', maxTransactionFeeStroops: '10000', feeFloorXlm: '2.0000000',
     inclusionFeeStroops: '1000', inclusionFeeCapStroops: '5000', maxSnapshotAgeSeconds: 15, transactionTimeoutSeconds: 30};

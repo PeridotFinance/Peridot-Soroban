@@ -21,20 +21,21 @@ function tempDir(t) {
   if (t) t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   return dir;
 }
-function configFor(dir) {
+// p30: v5 is requalified for protocol 30; the v4 comparison runs keep v4's protocol-29 pin (v4 is not requalified).
+function configFor(dir, {protocolVersion = 30} = {}) {
   const names = ['configSettingContractCostParamsCpuInstructions', 'configSettingContractCostParamsMemoryBytes'];
   return {status: 'CONFIGURED_FOR_PILOT_EXECUTION', readOnly: false, network: S.Networks.PUBLIC,
     rpcUrl: 'https://rpc.invalid', admin: publicKey(1), keeperPublicAddress: publicKey(2),
     receipt: contract(1), vault: contract(2), fundingAsset: contract(3),
     wasmSha256: {receipt: '1'.repeat(64), vault: '2'.repeat(64)}, pilotOwners: [publicKey(1)],
     signer: {alias: 'pilot-keeper-test', storage: 'os-secure-store', configDirectory: path.join(dir, 'identities')},
-    stateDirectory: path.join(dir, 'state'), protocolVersion: 29,
+    stateDirectory: path.join(dir, 'state'), protocolVersion,
     costModelXdrSha256: {cpu: hash(names[0]), memory: hash(names[1])},
     feeBudgetStroops: '1000000', maxTransactionFeeStroops: '10000', feeFloorXlm: '2.0000000',
     inclusionFeeStroops: '1000', inclusionFeeCapStroops: '5000', maxSnapshotAgeSeconds: 30, transactionTimeoutSeconds: 60};
 }
 function harness(t, worldOptions = {}, {version = 5} = {}) {
-  const dir = tempDir(t), config = configFor(dir);
+  const dir = tempDir(t), config = configFor(dir, {protocolVersion: version === 5 ? 30 : 29});
   const world = makeWorld({config, ...worldOptions});
   const W = version === 5 ? W5 : W4;
   const calls = {sign: 0, submit: 0};
