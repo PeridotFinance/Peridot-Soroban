@@ -33,7 +33,7 @@ const guardVal = g => S.xdr.ScVal.scvMap([
   new S.xdr.ScMapEntry({key: S.xdr.ScVal.scvSymbol('observed_tick'), val: S.nativeToScVal(g.tick ?? -2, {type: 'i32'})})]);
 
 // delays: per submission, how many ledgers after the "current" ledger it lands (1 = next ledger); null = never lands.
-function fakeChain({delays = [], inside = () => true, ledgerMs = 5000, balance = 199400000n, openJobs = 0, pendingUpg = () => []} = {}) {
+function fakeChain({delays = [], inside = () => true, ledgerMs = 5000, balance = 199400000n, openJobs = 0, pendingUpg = () => [], closeTimeOf = null} = {}) {
   let t = 1794830000000, seq = 1000n, guard = null, sends = 0;
   const pending = new Map(), done = new Map();
   const ledger = () => 65510000 + Math.floor((t - 1794830000000) / ledgerMs);
@@ -50,7 +50,7 @@ function fakeChain({delays = [], inside = () => true, ledgerMs = 5000, balance =
   };
   const chain = {
     now: () => t, sleep: async ms => { t += ms; settle(); },
-    latest: async () => { settle(); return {sequence: ledger(), closeTime: String(Math.floor(t / 1000))}; },
+    latest: async () => { settle(); return {sequence: ledger(), closeTime: String(closeTimeOf ? closeTimeOf(ledger()) : Math.floor(t / 1000))}; },
     network: async () => ({passphrase: S.Networks.PUBLIC, protocolVersion: 30}),
     feeStats: async () => ({sorobanInclusionFee: {min: '100', p10: '100', p50: '200', p90: '500000', p95: '1000000', p99: '5049045'}}),
     account: async () => { settle(); return {sequence: seq, balance, subEntries: 0, signers: 0, ledger: ledger()}; },
@@ -253,4 +253,24 @@ test('v6 makeChain.pendingUpgrades: one getLedgerEntries for both persistent Pen
   const rpc = {getLedgerEntries: async (...keys) => { seen.push(keys.map(k => k.toXDR('base64'))); return {latestLedger: 9, entries: [{val: {contractData: () => ({contract: () => new S.Address(P.PINS.receipt).toScAddress()})}}]}; }};
   assert.deepEqual(await P.makeChain(rpc).pendingUpgrades(), [P.PINS.receipt]);
   assert.deepEqual(seen, [[key(P.PINS.vault).toXDR('base64'), key(P.PINS.receipt).toXDR('base64')]]);
+});
+
+// CAP-88 (protocol 30): consecutive ledgers may share a whole-second closeTime (never backwards). The probe keys windows,
+// independence and the streak by ledger sequence only, so a repeated closeTime neither stalls nor double-counts it.
+test('CAP-88 every pair of consecutive ledgers shares a closeTime: streaks still count 1,2,3 by sequence, nothing expires', async t => {
+  const BASE = 1794830000, closeTimeOf = L => BASE + 5 * Math.floor(L / 2);
+  const d = dir(t), c = fakeChain({delays: Array(200).fill(1), closeTimeOf});
+  const s = await P.runProbe({approval: approval(d, {attempts: 5}), chain: c, sign, prepare, verify, pollMs: 200});
+  assert.equal(s.passes, 5); assert.equal(s.expired, 0);
+  const j = JSON.parse(fs.readFileSync(path.join(d, 'probe-journal.json')));
+  let shared = 0;
+  for (const a of j.attempts) {
+    assert.deepEqual(a.counts, [1, 2, 3]);
+    for (let k = 1; k < a.landedLedgers.length; k++) {
+      assert.equal(a.landedLedgers[k], a.landedLedgers[k - 1] + 1, 'consecutive by sequence');
+      if (closeTimeOf(a.landedLedgers[k]) === closeTimeOf(a.landedLedgers[k - 1])) shared++;
+    }
+  }
+  assert(shared >= 5, `fixture: observations landed in ledgers sharing a closeTime (${shared})`);
+  assert.equal(j.txs.filter(x => x.status === 'SUCCESS').length, 15, 'no double count, no extra observation');
 });
