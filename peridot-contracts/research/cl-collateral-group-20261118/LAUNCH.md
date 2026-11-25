@@ -581,10 +581,11 @@ $R --setenv=DRY_RUN=false $W /usr/local/bin/node src/main.mjs $C --once --live
 **(f) Switch the unit to live** with the `live.conf` drop-in, after `gate first-liquidation` and G55:
 ```bash
 mkdir -p /etc/systemd/system/peridot-cl-liquidator.service.d
-printf '[Service]\nEnvironment=DRY_RUN=false\nExecStart=\nExecStart=/usr/local/bin/node src/main.mjs --config /etc/peridot-cl-liquidator/mainnet.json --watch --live\n' \
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/env DRY_RUN=false /usr/local/bin/node src/main.mjs --config /etc/peridot-cl-liquidator/mainnet.json --watch --live\n' \
   > /etc/systemd/system/peridot-cl-liquidator.service.d/live.conf
 systemctl daemon-reload && systemctl start peridot-cl-liquidator
 ```
+- **Why `env` in ExecStart (25 Nov):** the unit's `EnvironmentFile` sets `DRY_RUN=true`; neither `Environment=DRY_RUN=false` nor a second `EnvironmentFile` in the drop-in reached the process on the host, so the bot refused `--live`. Setting it on the command line works (verified live 25 Nov 10:59 UTC). Also run `systemctl reset-failed` if systemd stopped retrying.
 - **Back to dry run:** `rm /etc/systemd/system/peridot-cl-liquidator.service.d/live.conf && systemctl daemon-reload && systemctl restart peridot-cl-liquidator`.
 - **Kill switch K7:** `systemctl stop peridot-cl-liquidator`. The heartbeat stops with it.
 - **Alerts:** look for `level: alert` in the log. They cover the fee ceiling, the budget, trustlines, an unknown outcome and a pending upgrade.
