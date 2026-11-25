@@ -29,7 +29,7 @@ function configFor(dir) {
     receipt: contract(1), vault: contract(2), fundingAsset: contract(3),
     wasmSha256: {receipt: '1'.repeat(64), vault: '2'.repeat(64)}, pilotOwners: [publicKey(1)],
     signer: {alias: 'pilot-keeper-test', storage: 'os-secure-store', configDirectory: path.join(dir, 'identities')},
-    stateDirectory: path.join(dir, 'state-v6'), protocolVersion: 29,
+    stateDirectory: path.join(dir, 'state-v6'), protocolVersion: 30,
     costModelXdrSha256: {cpu: hash(names[0]), memory: hash(names[1])},
     feeBudgetStroops: '1000000', maxTransactionFeeStroops: '10000', feeFloorXlm: '2.0000000',
     inclusionFeeStroops: '1000', inclusionFeeCapStroops: '5000', maxSnapshotAgeSeconds: 30, transactionTimeoutSeconds: 60};

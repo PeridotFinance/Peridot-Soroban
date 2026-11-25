@@ -142,7 +142,7 @@ function makeWorld({config, seed = 1, profile = 'MEASURED', ledgerMs = 5500, jit
   };
   const header = s => ({ledgerSeq: () => s, scpValue: () => ({closeTime: () => BigInt(closeTimeOf(s))}), baseFee: () => 100, baseReserve: () => 5000000});
   const rpc = {
-    getNetwork: () => call('getNetwork', () => ({passphrase: config.network, protocolVersion: 29})),
+    getNetwork: () => call('getNetwork', () => ({passphrase: config.network, protocolVersion: 30})),
     getHealth: () => call('getHealth', L => ({status: 'healthy', latestLedger: L})),
     getLatestLedger: () => call('getLatestLedger', L => ({sequence: L, closeTime: String(closeTimeOf(L))})),
     getLedgers: ({startLedger}) => call('getLedgers', L => startLedger > L ? Error('start after latest') : ({latestLedger: L, ledgers: [{sequence: startLedger, headerXdr: {header: () => header(startLedger)}}]})),

@@ -21,10 +21,10 @@
     "configDirectory": "/Users/joshua/.config/stellar"
   },
   "stateDirectory": "/Users/joshua/Peridot/keeper-pyusd-vaultb/state-v6",
-  "protocolVersion": 29,
+  "protocolVersion": 30,
   "costModelXdrSha256": {
-    "cpu": "60af76f608f91916b5dce4b3562f465e409a5ce926b6557c07b02432264f62ce",
-    "memory": "7403b2aeed595c2a5cb0563504d027e9880b8ba86b761c95fe3f01379cd232e4"
+    "cpu": "1d07201467e2c35db2df35f2a68afe26f18b4dd464506d27a0cc14cd0ec63963",
+    "memory": "4529f9915ed8e46ab21b8b91736449387621e5b3fb31cdfbd0912fcf046558ce"
   },
   "feeBudgetStroops": "50000000",
   "maxTransactionFeeStroops": "20000000",
@@ -39,7 +39,7 @@
     "expected": "Deterministic ids from `node research/cl-collateral-group-20261118/tools/clg-ceremony.cjs addresses`: vault CAGZA2TNZNLSKWP4T56YBODM2J5VUIRDDOAFAJL5Q62XV35YKKNZGVTB, receipt CDOPEENZEYPSIAXZ645L2X3XN2TVLMS3SHC6FIBVPFKMP45TBAHX3UZO. Enter them only after G7/G9 read back SUCCESS and the instance code hashes equal wasmSha256 (the worker re-checks both on every prepare).",
     "codePins": "96e7b3c release candidates (HG1 not frozen). If HG1 changes bytes, replace both hashes with the frozen ones; a mismatch refuses every step (CODE_HASH_MISMATCH).",
     "owners": "Owners whose open/close commands the keeper advances: the admin (G59 migration) and T3 (G49). The CL liquidator exits its seized units in kind with bots/cl-liquidator/src/exit-seized.mjs and needs no keeper step.",
-    "costModel": "Copied from keeper-config-v5.json (protocol 29). Re-measure if the network upgraded.",
+    "costModel": "Protocol 30, re-measured 25 Nov 2026: sha256(ConfigSettingEntry.toXDR()) of configSettingContractCostParamsCpuInstructions / ...MemoryBytes via read-only getLedgerEntries on the public RPC soroban-rpc.mainnet.stellar.gateway.fm at latestLedger 65661434 (SDK 16.4.1). Both entries last modified at 65633432, the protocol 29->30 upgrade ledger (2026-11-23 17:00:06 UTC). Previous p29 pins: cpu 60af76f6...62ce, memory 7403b2ae...32e4. Re-measure if the network upgrades again.",
     "fees": "Same caps as v5. The v6 journal starts empty, so the cumulative 5 XLM budget restarts at 0; the keeper account (19.31 XLM on 21 Nov) is shared with v5 sessions, which must never overlap.",
     "state": "v6 refuses any stateDirectory not named state-v6* or inside state/state-v4/state-v5. Never point it at state-v5."
   },
