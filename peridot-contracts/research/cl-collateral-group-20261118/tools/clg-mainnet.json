@@ -11,9 +11,9 @@
       "hdPath": 0
     },
     "team3": {
-      "publicKey": null,
+      "publicKey": "GCUY3HYDPMUSAJZE45DJEVS6LPFROGJGXNLSFGRW33UXYQWP6BQ22ZIS",
       "hdPath": 3,
-      "note": "PLACEHOLDER: stellar keys add peridot-team3 --ledger --hd-path 3; stellar keys address peridot-team3. Never the admin, a liquidator or a pause key."
+      "note": "T3 = Ledger index 3 (stellar keys address peridot-team3), set 25 Nov 2026. Never the admin, a liquidator or a pause key."
     }
   },
   "liquidator": {
