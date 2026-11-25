@@ -45,14 +45,17 @@ const PROFILES = {
 };
 
 function makeWorld({config, seed = 1, profile = 'MEASURED', ledgerMs = 5500, jitterMs = 600, startLedger = 1000, baseTime = 1794920000,
-  commands = [], guard = null, boundaries = [], sealed = [], claim = true, lag = null, hook = null, tweak = null, failMethods = [], memoryLimit = 41943040, missingInterval = false, absentInstances = false} = {}) {
+  commands = [], guard = null, boundaries = [], sealed = [], claim = true, lag = null, hook = null, tweak = null, failMethods = [], memoryLimit = 41943040, missingInterval = false, absentInstances = false, repeatCloseTime = false} = {}) {
   const clock = makeClock(), random = rng(seed), lat = PROFILES[profile];
   assert(lat, 'unknown latency profile');
   // close instants of ledgers startLedger+1, +2, ... (startLedger itself closed at t=0)
   const closes = []; let t = 0;
   for (let i = 0; i < 4000; i++) { t += ledgerMs + (random() * 2 - 1) * jitterMs; closes.push(t); }
   const ledgerAt = time => { let lo = 0, hi = closes.length; while (lo < hi) { const m = (lo + hi) >> 1; if (closes[m] <= time) lo = m + 1; else hi = m; } return startLedger + lo; };
-  const closeTimeOf = L => L <= startLedger ? baseTime - Math.round((startLedger - L) * ledgerMs / 1000) : baseTime + Math.floor(closes[L - startLedger - 1] / 1000);
+  const baseCloseTimeOf = L => L <= startLedger ? baseTime - Math.round((startLedger - L) * ledgerMs / 1000) : baseTime + Math.floor(closes[L - startLedger - 1] / 1000);
+  // CAP-88 (protocol 30): whole-second close times may repeat on consecutive ledgers (never go backwards). With
+  // repeatCloseTime, every odd ledger reuses the previous ledger's closeTime, so each pair of ledgers shares one second.
+  const closeTimeOf = L => repeatCloseTime && L % 2 === 1 ? baseCloseTimeOf(L - 1) : baseCloseTimeOf(L);
   const state = {commands: structuredClone(commands), guard: guard && {...guard}, boundaries: [...boundaries], sealed: new Set(sealed), claim};
   const timeline = []; // [{ledger, apply(state)}] applied lazily in ledger order
   const stateAt = L => { const s = {commands: structuredClone(state.commands), guard: state.guard && {...state.guard}, boundaries: [...state.boundaries], sealed: new Set(state.sealed), claim: state.claim};
@@ -164,6 +167,9 @@ function makeWorld({config, seed = 1, profile = 'MEASURED', ledgerMs = 5500, jit
       const target = L + 1, b = signed.ledgerBounds;
       assert.equal(BigInt(signed.sequence), keeperSeq + 1n, 'stub: bad sequence');
       if (b && (target < b.minLedger || (b.maxLedger && target >= b.maxLedger))) { stats.expired = (stats.expired || 0) + 1; return {status: 'PENDING', hash}; }
+      // Core time-bounds rule against the including ledger's closeTime: minTime <= closeTime <= maxTime (maxTime 0 = none).
+      const tb = signed.timeBounds, ct = closeTimeOf(target);
+      if (tb && (Number(tb.minTime) > ct || (Number(tb.maxTime) !== 0 && ct > Number(tb.maxTime)))) { stats.timeRefused = (stats.timeRefused || 0) + 1; return {status: 'PENDING', hash}; }
       const why = rule(method, args, stateAt(target), target);
       landed.set(hash, {ledger: target, status: why ? 'FAILED' : 'SUCCESS', envelope: signed.toEnvelope(), method});
       keeperSeq += 1n;
