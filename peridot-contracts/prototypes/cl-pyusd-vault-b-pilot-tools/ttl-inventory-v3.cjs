@@ -123,13 +123,22 @@ async function inventory(rpc, {deps = null} = {}) {
     notes: ['Entries the pilot creates later (jobs, owner indexes, reward boundaries/segments/weights, holder records, SAC balances of new holders) are absent until created; rerun after each ceremony step.',
       'Dependency entries (pool, plane, router, oracle, tokens) belong to other parties; extending them is optional and costs rent; their archival would make the vault fail closed (restore needed).']};
 }
+// Protocol 30: SDK 16.3.x rpc.getLatestLedger() decodes headerXdr and throws
+// 'unknown StellarValueType member for value 3'. Use the raw JSON-RPC result (only
+// sequence and closeTime are read). Test doubles without serverURL keep their stub.
+async function latestLedger(rpc) {
+  if (!rpc.serverURL) return rpc.getLatestLedger();
+  const r = await fetch(String(rpc.serverURL), {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'getLatestLedger'})});
+  assert(r.ok, 'getLatestLedger HTTP ' + r.status); const b = await r.json(); if (b.error) throw Error('getLatestLedger: ' + JSON.stringify(b.error));
+  assert(Number.isInteger(b.result.sequence) && Number(b.result.closeTime) > 0, 'getLatestLedger: missing sequence/closeTime'); return b.result;
+}
 // Unsigned ExtendFootprintTTL for the given keys. Read-only simulation; the result is NEVER signed here.
 async function prepareExtension(rpc, {source, keysXdr, extendTo, inclusionFee = 1000, maxFeeStroops = 50000000}) {
   assert(S.StrKey.isValidEd25519PublicKey(source)); assert(Number.isSafeInteger(extendTo) && extendTo > 0 && extendTo <= 3110400);
   assert(Array.isArray(keysXdr) && keysXdr.length > 0 && keysXdr.length <= 40, 'at most 40 keys per extension transaction');
   const keys = keysXdr.map(x => S.xdr.LedgerKey.fromXDR(x, 'base64'));
   for (const k of keys) { assert(ttlRelevant(k)); if (k.switch().name === 'contractData') assert(!CASH.has(S.Address.fromScAddress(k.contractData().contract()).toString()), 'REFUSED: cash market key'); }
-  const latest = await rpc.getLatestLedger(), acc = await rpc.getAccount(source);
+  const latest = await latestLedger(rpc), acc = await rpc.getAccount(source);
   const data = new S.SorobanDataBuilder().setReadOnly(keys).build();
   const tx = new S.TransactionBuilder(acc, {fee: String(inclusionFee), networkPassphrase: S.Networks.PUBLIC}).setSorobanData(data)
     .addOperation(S.Operation.extendFootprintTtl({extendTo})).setLedgerbounds(latest.sequence + 1, latest.sequence + 20).setTimebounds(Number(latest.closeTime), Number(latest.closeTime) + 180).build();
