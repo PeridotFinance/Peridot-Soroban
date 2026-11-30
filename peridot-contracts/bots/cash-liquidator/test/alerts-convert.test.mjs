@@ -345,3 +345,11 @@ test('telegram: alert map is bounded (expiry on every new key, LRU cap with a lo
   n.alert('a', {key: 'a'}); n.alert('a', {key: 'a'}); n.alert('a', {key: 'a'});
   assert.equal(n.queue.length + n.results.length - before, 1);
 });
+
+test('telegram: a non-positive or non-integer maxActive falls back to 256 and never throws', () => {
+  for (const bad of [0, -1, 1.5, NaN, '3']) {
+    const n = new TelegramNotifier({token: '1:x', chatId: '1', maxActive: bad, fetchImpl: async () => ({ok: true, status: 200, json: async () => ({ok: true})})});
+    assert.equal(n.maxActive, 256);
+    assert.doesNotThrow(() => n.alert('x', {key: 'x'}));
+  }
+});

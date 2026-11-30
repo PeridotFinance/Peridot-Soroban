@@ -74,6 +74,7 @@ export class TelegramNotifier {
     Object.assign(this, {dedupeMs: 600_000, resolveQuietMs: 1_800_000, apiBase: 'https://api.telegram.org', fetchImpl: globalThis.fetch,
       sleep: ms => new Promise(r => setTimeout(r, ms)), now: () => Date.now(), warn: () => {}, maxQueue: 50, retries: 3, timeoutMs: 10_000,
       host: 'peridot-cashliq', prefix: '[Stellar]', force: false, maxActive: 256}, Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)));
+    this.maxActive = Number.isSafeInteger(this.maxActive) && this.maxActive >= 1 ? this.maxActive : 256;
     this.active = new Map();   // key -> {sentAt, lastSeen, type, msg}
     this.queue = [];
     this.results = [];
@@ -121,6 +122,7 @@ export class TelegramNotifier {
     while (this.active.size >= this.maxActive) {
       let oldest = null;
       for (const [k, v] of this.active) if (!oldest || v.lastSeen < oldest[1].lastSeen) oldest = [k, v];
+      if (!oldest) break;
       this.active.delete(oldest[0]);
       this.evicted++;
       this.warn('telegram alert map full; evicted the least recently seen alert', {evictedKey: oldest[0], maxActive: this.maxActive, evicted: this.evicted});
