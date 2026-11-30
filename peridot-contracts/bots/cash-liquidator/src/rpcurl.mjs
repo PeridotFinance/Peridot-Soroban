@@ -38,6 +38,16 @@ export function loadRpcUrlFile(file, expectedHost) {
   return u.href;
 }
 
+/** RPC URLs must be https. Plain http is accepted only on a loopback host (local tests); anything else is refused. */
+export function assertSecureRpcUrl(url, what = 'RPC_URL') {
+  let u;
+  try { u = new URL(url); } catch { throw Error(`${what} is not a valid URL`); }
+  if (u.protocol === 'https:') return;
+  const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(u.hostname);
+  if (u.protocol === 'http:' && loopback) return;
+  throw Error(`${what} must be an https URL (plain http is refused)`);
+}
+
 /** {url, host, source}: RPC_URL_FILE (private, scrubbed) | RPC_URL (public, plain) | the public default. Both set is refused. */
 export function resolveRpc(env = process.env) {
   if (env.RPC_URL_FILE) {
@@ -46,5 +56,6 @@ export function resolveRpc(env = process.env) {
     return {url, host: env.RPC_HOST, source: 'file'};
   }
   const url = env.RPC_URL || PUBLIC_RPC;
+  assertSecureRpcUrl(url, 'RPC_URL');
   return {url, host: new URL(url).hostname, source: env.RPC_URL ? 'env' : 'default'};
 }

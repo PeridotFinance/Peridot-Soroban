@@ -326,3 +326,22 @@ test('LIVE short liquidation: target decided from inventory AFTER paying XLM; bu
   await marginCycle(marginCfg({dryRun: false}), c2, {}, {log: quietLog().log, journal: (f, r) => j2.push(r), inventoryOf: async () => ({USDC: c2.state.bal[M.USDC.underlying], XLM: c2.state.bal[M.XLM.underlying]}), nowMs: 1_000});
   assert.deepEqual(j2.filter(x => x.intent).map(x => x.kind), ['margin_liquidate', 'margin_redeem']);
 });
+
+test('telegram: alert map is bounded (expiry on every new key, LRU cap with a logged eviction; live alerts kept)', () => {
+  let now = 0; const warns = [], sent = [];
+  const n = new TelegramNotifier({token: '1:x', chatId: '1', maxActive: 3, dedupeMs: 600_000, resolveQuietMs: 1_800_000, now: () => now,
+    warn: (m, e) => warns.push([m, e]), fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return {ok: true, status: 200, json: async () => ({ok: true})}; }});
+  n.alert('live', {key: 'live'});
+  now = 1; n.alert('a', {key: 'a'}); now = 2; n.alert('b', {key: 'b'});
+  now = 3; n.alert('live', {key: 'live'});                      // recurs: most recently seen
+  now = 4; n.alert('c', {key: 'c'});                            // full: evicts 'a' (least recently seen), not 'live'
+  assert.equal(n.active.size, 3); assert(n.active.has('live')); assert(!n.active.has('a')); assert.equal(n.evicted, 1);
+  assert.equal(warns.filter(([m]) => /alert map full/.test(m)).length, 1); assert.equal(warns[0][1].evictedKey, 'a');
+  // expiry without tick(): everything quiet for resolveQuietMs is resolved when a new key arrives at the cap
+  now = 4 + 1_800_000; n.alert('live', {key: 'live'}); n.alert('d', {key: 'd'});
+  assert.deepEqual([...n.active.keys()].sort(), ['d', 'live']); assert.equal(n.evicted, 1);
+  // a re-alert of an evicted key is sent once, then deduped again (no storm)
+  const before = n.queue.length + n.results.length;
+  n.alert('a', {key: 'a'}); n.alert('a', {key: 'a'}); n.alert('a', {key: 'a'});
+  assert.equal(n.queue.length + n.results.length - before, 1);
+});

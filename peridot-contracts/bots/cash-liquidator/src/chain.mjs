@@ -1,4 +1,5 @@
 import {execFileSync} from 'node:child_process';
+import {assertSecureRpcUrl} from './rpcurl.mjs';
 import * as S from '@stellar/stellar-sdk';
 import {loadKeyFile} from './keyfile.mjs';
 
@@ -39,6 +40,7 @@ export async function withReadRetry(fn, {retries = 2, baseMs = 400, sleep = ms =
 export const READ_RETRY_METHODS = ['simulateTransaction', 'getLedgerEntries', 'getEvents', 'getAccount'];
 
 export function makeChain(cfg, hooks = {}) {
+  assertSecureRpcUrl(cfg.rpcUrl, 'rpcUrl');   // refuses plain http except loopback (tests); rawCall uses the same URL
   const rpc = new S.rpc.Server(cfg.rpcUrl, {timeout: 30, allowHttp: cfg.rpcUrl.startsWith('http://')});
   const retryOpts = method => ({retries: cfg.rpcReadRetries ?? 2, ...(hooks.retry || {}),
     onRetry: (e, attempt, waitMs) => hooks.log?.('warn', 'rpc read rate-limited; retrying', {method, attempt, waitMs, err: String(e?.message ?? e).slice(0, 120)})});

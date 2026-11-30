@@ -73,11 +73,12 @@ export class TelegramNotifier {
   constructor(o) {
     Object.assign(this, {dedupeMs: 600_000, resolveQuietMs: 1_800_000, apiBase: 'https://api.telegram.org', fetchImpl: globalThis.fetch,
       sleep: ms => new Promise(r => setTimeout(r, ms)), now: () => Date.now(), warn: () => {}, maxQueue: 50, retries: 3, timeoutMs: 10_000,
-      host: 'peridot-cashliq', prefix: '[Stellar]', force: false}, Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)));
+      host: 'peridot-cashliq', prefix: '[Stellar]', force: false, maxActive: 256}, Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)));
     this.active = new Map();   // key -> {sentAt, lastSeen, type, msg}
     this.queue = [];
     this.results = [];
     this.dropped = 0;
+    this.evicted = 0;
     this.running = null;
   }
 
@@ -95,6 +96,7 @@ export class TelegramNotifier {
   alert(msg, extra) {
     const key = alertKey(msg, extra), now = this.now(), a = this.active.get(key);
     if (a) a.lastSeen = now;
+    else this.makeRoom(now);
     if (!this.force && a && now - a.sentAt < this.dedupeMs) return null;   // same key at most once per dedupeMs
     this.active.set(key, {sentAt: now, lastSeen: now, type: extra.type ?? 'cash', msg});
     return this.enqueue({key, type: extra.type ?? 'cash', text: formatAlert({prefix: this.prefix, host: this.host, kind: 'alert', type: extra.type ?? 'cash', msg, key, extra})});
@@ -107,9 +109,26 @@ export class TelegramNotifier {
     return this.enqueue({key, type: a.type, resolved: true, text: formatAlert({prefix: this.prefix, host: this.host, kind: 'resolved', type: a.type, msg: a.msg, key})});
   }
 
+  /**
+   * Bound the active map before adding a new key. First expire keys quiet for resolveQuietMs (reported RESOLVED, as tick()
+   * does, so expiry never depends on the caller ticking). If still at maxActive, evict the least recently seen key without
+   * a RESOLVED message (it is not resolved) and warn. A live alert recurs every cycle, so it is the most recently seen and is
+   * not chosen; an evicted key that recurs is re-sent once and then deduped again, so eviction cannot cause a storm.
+   */
+  makeRoom(now) {
+    if (this.active.size < this.maxActive) return;
+    this.tick(now);
+    while (this.active.size >= this.maxActive) {
+      let oldest = null;
+      for (const [k, v] of this.active) if (!oldest || v.lastSeen < oldest[1].lastSeen) oldest = [k, v];
+      this.active.delete(oldest[0]);
+      this.evicted++;
+      this.warn('telegram alert map full; evicted the least recently seen alert', {evictedKey: oldest[0], maxActive: this.maxActive, evicted: this.evicted});
+    }
+  }
+
   /** Keys with no recurrence for resolveQuietMs are reported resolved (cash alerts have no explicit clear). */
-  tick() {
-    const now = this.now();
+  tick(now = this.now()) {
     for (const [key, a] of [...this.active]) if (now - a.lastSeen >= this.resolveQuietMs) this.resolve(key);
   }
 

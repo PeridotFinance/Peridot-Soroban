@@ -49,7 +49,12 @@ async function positionsOf(cfg, c, user, entered, priceCache) {
     if (!entered.includes(m.receipt)) continue;
     const [pbal, debt, rate] = await c.view(m.receipt, 'get_account_snapshot', [c.addr(user)]);
     if (!priceCache.has(m.underlying)) {
+      // A non-positive price or scale is treated as no price (never divided by): fall through to the validated cache.
       let pr = await c.view(cfg.pins.controller, 'get_price_usd', [c.addr(m.underlying)]);
+      if (pr != null && !(BigInt(pr[0]) > 0n && BigInt(pr[1]) > 0n)) {
+        log('warn', 'controller get_price_usd returned a non-positive price or scale; treating as unavailable', {market});
+        pr = null;
+      }
       if (pr == null) {
         // Out-of-band (or unset) public view: use the controller's own unbanded cache, as liquidate() does.
         const cached = await c.raw(cfg.pins.controller, S.xdr.ScVal.scvVec([S.xdr.ScVal.scvSymbol('PriceCache'), c.addr(m.underlying)]));

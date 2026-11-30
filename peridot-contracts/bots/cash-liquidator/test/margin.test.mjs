@@ -8,7 +8,7 @@ import {syntheticAlerts, ALERT_TYPES} from '../src/margin-alert-check.mjs';
 import {cycle, waitForNextCycle, remainingMs} from '../src/keeper.mjs';
 import {loadConfig, loadMarginConfig} from '../src/config.mjs';
 import {makeChain} from '../src/chain.mjs';
-import {stubChain, marginCfg, quietLog, FIX, PINS, MARGIN, KEEPER, BACKER} from './support/margin-stub.mjs';
+import {stubChain, marginCfg, quietLog, FIX, PINS, MARGIN, KEEPER, BACKER, OWNER as OWNER_G} from './support/margin-stub.mjs';
 
 const FUNDED = {USDC: 500_0000000n, XLM: 2_500_0000000n, EURC: 250_0000000n};   // funding.md T1 inventory
 const deps = (o = {}) => { const q = quietLog(); const j = []; return {q, j, d: {log: q.log, journal: (f, r) => j.push(r), inventoryOf: async () => o.inventory ?? FUNDED, nowMs: o.nowMs ?? 1_000_000}}; };
@@ -217,6 +217,35 @@ test('cash pass: the margin pooled account in shortfall is alerted, never planne
   assert(out.some(x => x.level === 'alert' && /never-liquidate borrower/.test(x.msg) && x.user === MARGIN));
   assert(!calls.includes('get_user_markets') && !calls.some(x => x.startsWith('prepare:')));
   void q;
+});
+
+test('cash pass: a direct get_price_usd with a zero scale is treated as unavailable (no division by zero, nothing simulated)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')), calls = [], USER = OWNER_G;
+  const pins = {...PINS, depeg: null, oracle: null, minInventoryRaw: {}};
+  const cfg = {pins, publicKey: KEEPER, dryRun: true, stateFile: path.join(dir, 's.json'), journalFile: path.join(dir, 'j'), eventsLookbackLedgers: 10,
+    minFeeXlmRaw: 0n, accountReserveXlmRaw: 0n, minProfitBps: 200, neverTouch: new Set(), neverLiquidateBorrowers: new Set()};
+  const R = {USDC: PINS.markets.USDC.receipt, XLM: PINS.markets.XLM.receipt};
+  const c = {
+    rpc: {getLatestLedger: async () => ({sequence: 100})},
+    addr: a => a, u128: x => x,
+    borrowEvents: async () => ({events: [{borrower: USER}], cursor: 'x'}),
+    async raw() { return null; },
+    async view(contract, method) {
+      calls.push(method);
+      if (method === 'account_liquidity') return [0n, 1_000_000n];
+      if (method === 'get_user_markets') return [R.USDC, R.XLM];
+      if (method === 'get_account_snapshot') return contract === R.USDC ? [0n, 10_000_000n, 1_000_000n] : [100_000_000n, 0n, 1_000_000n];
+      if (method === 'get_price_usd') return [1_000_000n, 0n];
+      if (method === 'balance') return 1_000_0000000n;
+      return 500_000n;
+    },
+    async prepare(contract, method) { calls.push('prepare:' + method); return {ok: false, error: 'x'}; },
+  };
+  const l = console.log; const out = []; console.log = s => out.push(JSON.parse(s));
+  try { await cycle(cfg, c, {borrowers: []}); } finally { console.log = l; }
+  assert(out.some(x => /non-positive price or scale/.test(x.msg)));
+  assert(out.some(x => x.msg === 'skip' && /unpriced market/.test(x.reason)));
+  assert(!calls.some(x => x.startsWith('prepare:')));
 });
 
 test('config: margin is off unless enabled with a contract id; the contract is always excluded from cash liquidation; overlay cannot repin WASM', () => {
