@@ -112,7 +112,10 @@ export async function discoverMargin(cfg, c, ms, L, log) {
 
 async function price(cfg, c, token) {
   const p = await c.view(cfg.margin.controller, 'get_price_usd', [c.addr(token)]);
-  return p == null ? null : [BigInt(p[0]), BigInt(p[1])];
+  if (p == null) return null;
+  const v = [BigInt(p[0]), BigInt(p[1])];
+  // A zero/negative price or scale is treated as unavailable (the guarded branch alerts and skips), never divided by.
+  return v[0] > 0n && v[1] > 0n ? v : null;
 }
 
 async function readPositions(cfg, c, ms, fees, log) {

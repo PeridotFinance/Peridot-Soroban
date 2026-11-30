@@ -177,6 +177,17 @@ test('price unavailable (#11) on a position view: alert for that position, the c
   assert.equal(r.positions, 0); assert.equal(alerts(q).filter(a => a.key?.startsWith('unavailable:')).length, 3);
 });
 
+test('zero controller price or scale: treated as unavailable, liquidations blocked with an alert, the cycle continues', async () => {
+  for (const bad of [[0n, 10_000_000n], [1_000_000n, 0n]]) {
+    const c = stubChain('minus20'), {q, d} = deps(), view = c.view.bind(c);
+    c.view = async (contract, method, args) => (method === 'get_price_usd' ? bad : view(contract, method, args));
+    const r = await marginCycle(marginCfg(), c, {}, d);
+    assert.ok(r, 'cycle returned');
+    assert.equal(writes(c).length, 0);
+    assert.ok(alerts(q).some(a => /controller price unavailable/.test(a.message ?? a.msg ?? JSON.stringify(a))));
+  }
+});
+
 test('alert check: one synthetic alert per required type (all eight), live messages and types', () => {
   const s = syntheticAlerts(5_000_000);
   assert.deepEqual(s.map(a => a.type).sort(), [...ALERT_TYPES].sort());
