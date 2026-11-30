@@ -629,3 +629,18 @@ ssh $=SSHQ root@$LQ 'grep "\"kind\":\"margin_" /mnt/cashliq/cash-liquidator/stat
   15 s instead of 5 s), checks now read both log files from `START`. Owner then chose the private endpoint (1.6b): `RPC_URL_FILE` +
   `RPC_HOST`, host-pinned, scrubbed from logs. The 26 Nov dry stage is void; `stopTestAt` 16:25:55Z
   and `alerts.testedAt` 15:09:45Z stay valid until 3 Dec.
+
+- **27-28 Nov 2026, release 049fb38 on the private endpoint; dry stage PASSED; margin live; M16 and canary done.**
+  Tarball `cash-liquidator-049fb38.tgz`, sha256 `a2323532368877c8e4118962ec6f9778318acea8feb0f350295c1fd0b1c26ec9`
+  (96/96 tests), `releases/a2323532368877c8`; rollback `releases/fc83b902f96c1fa2`. Endpoint file installed per 1.6b
+  (`cashliq 600`); `start` shows `"rpc":"file"`, the provider host, `rpcReadRetries` 2. Dry clock
+  `ActiveEnterTimestamp` 2026-11-27T13:52:49Z. Checks at ~09:59Z on 28 Nov (~20 h): NRestarts 0, 2,386 margin heartbeats,
+  ledgers strictly increasing, **0 margin warn/alert lines, 0 retries, 0 cash cycle failures**, 0 margin journal entries;
+  heartbeat matched the chain (counter 0, backstop 7500000000 / 7501000000, hf u128::MAX, not impaired, bs debt 0/0).
+  Section 6 run separately after the checks: live `ActiveEnterTimestamp` 2026-11-28T10:19:11Z, heartbeats `dryRun:false`.
+  Operator wrote `KEEPER-GATE.json` at 10:55:09Z (a terminal line wrap first dropped a space in the attestation; fixed by
+  the operator); `gate keeper` ok. M16 `c03bdb5e…c6b4` (opens unpaused). Canary: C1 `c1f5092b…5e22`, C2 `50ff4b52…607d`;
+  C3 first refused at prepare (admin wallet 0.14 USDC < 5.0 collateral), admin bought 5.2 USDC for <= 43.5 XLM (classic
+  path payment, Ledger), then C3 `719c2ad6…993b`, C4 `e1c88577…d732`. `gate canary` ok: positions 1 and 2 closed, both
+  sides 0, `ledgerEq` true, backstop NAV 7,500,597,001 pT (+0.0597 pT fees). Keeper after canary: 0 positions, no alerts,
+  0 margin sends (nothing to liquidate).
