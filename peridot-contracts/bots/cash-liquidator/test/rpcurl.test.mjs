@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {loadRpcUrlFile, resolveRpc, scrubText, PUBLIC_RPC} from '../src/rpcurl.mjs';
+import {loadRpcUrlFile, resolveRpc, scrubText, PUBLIC_RPC, assertSecureRpcUrl} from '../src/rpcurl.mjs';
+import {makeChain} from '../src/chain.mjs';
 import {loadConfig} from '../src/config.mjs';
 
 const HOST = 'rpc.example-provider.test', KEY = 'k3yK3yK3yK3yK3yK3yK3yK3y0123456789', URL1 = `https://${HOST}/v2/${KEY}`;
@@ -60,4 +61,15 @@ test('keeper log line is scrubbed before stdout', async t => {
   const out = []; const orig = console.log; console.log = s => out.push(s);
   try { log('warn', 'x', {err: `request to ${URL1} failed`}); } finally { console.log = orig; }
   assert.equal(out.length, 1); assert(!out[0].includes(KEY)); assert(out[0].includes('<rpc-secret>'));
+});
+
+test('https only: RPC_URL and makeChain refuse plain http (loopback allowed for local tests only)', () => {
+  assert.throws(() => resolveRpc({RPC_URL: 'http://rpc.provider.example/x'}), /must be an https URL/);
+  assert.throws(() => resolveRpc({RPC_URL: 'ftp://rpc.provider.example'}), /must be an https URL/);
+  assert.equal(resolveRpc({RPC_URL: 'https://rpc.provider.example'}).url, 'https://rpc.provider.example');
+  assert.equal(resolveRpc({}).url, PUBLIC_RPC);
+  assert.throws(() => makeChain({rpcUrl: 'http://rpc.provider.example', network: 'x', publicKey: 'G'}), /must be an https URL/);
+  assert.throws(() => makeChain({rpcUrl: 'http://10.0.0.5:8000', network: 'x', publicKey: 'G'}), /must be an https URL/);
+  for (const ok of ['https://rpc.provider.example', 'http://127.0.0.1:1', 'http://localhost:1']) assert.doesNotThrow(() => assertSecureRpcUrl(ok));
+  assert.throws(() => assertSecureRpcUrl('not a url'), /not a valid URL/);
 });
